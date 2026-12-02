@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import {
   LayoutGrid, Users, CheckCircle2, Tag, FileText, AtSign, Star, Music, Calendar,
   Send, MessageSquare, Plug, AlertTriangle, Database, Cog, Shield, PanelLeft,
-  ArrowLeft, X, Sun, Moon, LogOut,
+  ArrowLeft, X, Sun, Moon, LogOut, Megaphone,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -43,6 +43,7 @@ const NAV: ({ group: string } | Row)[] = [
   { label: "Schedule", icon: Calendar, href: "/admin/tools?tab=schedule" },
   { group: "Reach" },
   { label: "Outreach", icon: Send, href: "/admin/tools?tab=outreach" },
+  { label: "Creator campaigns", icon: Megaphone, href: "/admin/campaigns" },
   { label: "Assistant inbox", icon: MessageSquare, href: "/admin/assistant" },
   { group: "System" },
   { label: "Integrations", icon: Plug, href: "/admin/tools?tab=oauth" },

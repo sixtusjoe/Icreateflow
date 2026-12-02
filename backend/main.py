@@ -31,6 +31,7 @@ from services import clip_scheduler
 from services.outreach import runner as outreach_runner
 from services.auth import hash_password, verify_password, create_access_token, decode_token
 from routers import outreach as outreach_router
+from routers import creator_campaigns as creator_campaigns_router
 
 # --- App setup ---
 
@@ -114,6 +115,9 @@ async def admin_required(user: dict = Depends(get_current_user)):
 # pipeline is self-contained, and its endpoints take the auth dependencies
 # as arguments so `routers/outreach.py` never has to import this module.
 app.include_router(outreach_router.build_router(get_current_user, admin_required))
+
+# --- Creator campaigns (public artist campaign pages + their admin view) ---
+app.include_router(creator_campaigns_router.build_router(admin_required))
 
 
 def _naive_utc_now() -> datetime:

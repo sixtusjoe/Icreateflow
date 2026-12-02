@@ -12,7 +12,7 @@ import Logo from "./Logo";
 import OAuthReturnHandler from "./OAuthReturnHandler";
 import Assistant from "./Assistant";
 
-const PUBLIC_PATHS = ["/login", "/register", "/", "/terms", "/privacy"];
+const PUBLIC_PATHS = ["/login", "/register", "/", "/terms", "/privacy", "/campaigns/lancastarmoon"];
 
 /** The assistant sits on every signed-in page but the dashboard, which is
  *  already a wall of numbers and does not need a box in front of it. It is

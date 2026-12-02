@@ -1025,6 +1025,56 @@ class OutreachAuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.current_timestamp())
 
 
+class CreatorCampaignMember(Base):
+    """A creator who joined an artist's public campaign page.
+
+    Not a user account: creators never sign in. They are identified by the
+    email they joined with, once per campaign — the unique constraint is
+    what stops a second sign-up from quietly replacing someone's payout
+    details. `campaign_slug` names the campaign ("lancastarmoon"); there is
+    no campaigns table yet because there is one campaign.
+    """
+
+    __tablename__ = "creator_campaign_members"
+    __table_args__ = (UniqueConstraint("campaign_slug", "email", name="uq_creator_member_email"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    campaign_slug: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    email: Mapped[str] = mapped_column(Text, nullable=False)
+    tiktok_handle: Mapped[str] = mapped_column(Text, nullable=False)
+    instagram_handle: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    youtube_handle: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    follower_range: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    payout_method: Mapped[str] = mapped_column(Text, nullable=False)  # "usdt" | "bank"
+    usdt_wallet: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    bank_name: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    bank_account_number: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    bank_account_name: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.current_timestamp())
+
+
+class CreatorCampaignVideo(Base):
+    """A TikTok link a campaign member submitted for review.
+
+    `status` is what the admin page sets: in_review → approved | rejected,
+    and approved → paid. Views are typed in by the admin for now; nothing
+    counts them automatically yet.
+    """
+
+    __tablename__ = "creator_campaign_videos"
+    __table_args__ = (UniqueConstraint("campaign_slug", "url", name="uq_creator_video_url"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    campaign_slug: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    member_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("creator_campaign_members.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="in_review")
+    views: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.current_timestamp())
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+
+
 # ---------------------------------------------------------------------------
 # Engine / session
 # ---------------------------------------------------------------------------

@@ -31,7 +31,8 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 const TOKEN_KEY = "icreate_token";
-const PUBLIC_PATHS = ["/", "/login", "/register", "/terms", "/privacy"];
+// Keep in step with AppShell's list: a path missing here bounces signed-out visitors to /login.
+const PUBLIC_PATHS = ["/", "/login", "/register", "/terms", "/privacy", "/campaigns/lancastarmoon"];
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);

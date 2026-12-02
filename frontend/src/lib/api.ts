@@ -1306,3 +1306,34 @@ export const listOutreachAudit = (params: {
   limit?: number;
 } = {}): Promise<OutreachAudit[]> =>
   api.get("/api/outreach/audit", { params }).then((r) => r.data);
+
+// Creator campaigns (artist campaign pages: who joined, what they submitted)
+export type CreatorMember = {
+  id: number; campaign_slug: string; email: string;
+  tiktok_handle: string; instagram_handle: string | null; youtube_handle: string | null;
+  follower_range: string | null; payout_method: "usdt" | "bank";
+  usdt_wallet: string | null; bank_name: string | null;
+  bank_account_number: string | null; bank_account_name: string | null;
+  created_at: string | null; videos: number;
+};
+export type CreatorVideo = {
+  id: number; campaign_slug: string; member_id: number;
+  tiktok_handle: string | null; email: string | null; url: string;
+  status: "in_review" | "approved" | "rejected" | "paid";
+  views: number | null; note: string | null;
+  created_at: string | null; reviewed_at: string | null;
+};
+export type CreatorCampaignDetail = { slug: string; name: string; members: CreatorMember[]; videos: CreatorVideo[] };
+export const getCreatorCampaigns = (): Promise<{ slug: string; name: string; members: number; videos: number }[]> =>
+  api.get("/api/admin/creator-campaigns").then((r) => r.data);
+export const getCreatorCampaign = (slug: string): Promise<CreatorCampaignDetail> =>
+  api.get(`/api/admin/creator-campaigns/${slug}`).then((r) => r.data);
+export const updateCreatorVideo = (
+  id: number,
+  data: { status?: CreatorVideo["status"]; views?: number; note?: string },
+): Promise<CreatorVideo> =>
+  api.patch(`/api/admin/creator-campaigns/videos/${id}`, data).then((r) => r.data);
+export const deleteCreatorVideo = (id: number) =>
+  api.delete(`/api/admin/creator-campaigns/videos/${id}`).then((r) => r.data);
+export const deleteCreatorMember = (id: number) =>
+  api.delete(`/api/admin/creator-campaigns/members/${id}`).then((r) => r.data);
