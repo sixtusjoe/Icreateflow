@@ -12,7 +12,9 @@ import Logo from "./Logo";
 import OAuthReturnHandler from "./OAuthReturnHandler";
 import Assistant from "./Assistant";
 
-const PUBLIC_PATHS = ["/login", "/register", "/", "/terms", "/privacy", "/campaigns/lancastarmoon"];
+const PUBLIC_PATHS = ["/login", "/register", "/", "/terms", "/privacy"];
+/** Every campaign page is public, whatever its address. */
+const isPublicPath = (p: string) => PUBLIC_PATHS.includes(p) || p.startsWith("/campaigns/");
 
 /** The assistant sits on every signed-in page but the dashboard, which is
  *  already a wall of numbers and does not need a box in front of it. It is
@@ -43,7 +45,7 @@ const ADMIN = "/admin";
 export default function AppShell({ children, logoUrl }: { children: React.ReactNode; logoUrl?: string }) {
   const { user, isLoading } = useAuth();
   const pathname = usePathname();
-  const isPublic = PUBLIC_PATHS.includes(pathname);
+  const isPublic = isPublicPath(pathname);
   const bare = REDESIGNED.some((p) => pathname === p || pathname.startsWith(p + "/"));
   const inAdmin = pathname === ADMIN || pathname.startsWith(ADMIN + "/");
   const [collapsed, setCollapsed] = useState(false);

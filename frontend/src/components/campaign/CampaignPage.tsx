@@ -1,10 +1,11 @@
 "use client";
 
 /**
- * Vibe to the Moon — the public Lancastarmoon creator campaign page.
+ * A creator campaign page, for any campaign the admin creates.
  *
- * Served at icreateflow.com/campaigns/lancastarmoon — campaigns live under
- * the main site, never on their own subdomain. It talks to the API by
+ * Served at icreateflow.com/campaigns/{slug} — campaigns live under the main
+ * site, never on their own subdomain. The campaign arrives from the server
+ * page as a prop; only an active campaign shows the join and submit forms. It talks to the API by
  * relative /api paths (same origin); only on localhost does it point at the
  * separate dev API.
  *
@@ -15,8 +16,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import "./campaign.css";
+import { mediaUrl, splitTitle, STATUS_LABEL, type Campaign } from "@/lib/campaigns";
 
-const SLUG = "lancastarmoon";
 const MAX_LINKS = 5;
 const BANKS = [
   "Access Bank", "Ecobank", "Fidelity Bank", "First Bank", "FCMB", "GTBank", "Kuda", "Moniepoint", "OPay",
@@ -47,10 +48,10 @@ function apiBase(): string {
 }
 
 /** POST to the campaign API; throws with the server's own message on failure. */
-async function post<T>(path: string, body: unknown): Promise<T> {
+async function post<T>(slug: string, path: string, body: unknown): Promise<T> {
   let r: Response;
   try {
-    r = await fetch(`${apiBase()}/api/public/campaigns/${SLUG}/${path}`, {
+    r = await fetch(`${apiBase()}/api/public/campaigns/${encodeURIComponent(slug)}/${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -182,7 +183,14 @@ function useAnkara(ref: React.RefObject<HTMLCanvasElement | null>) {
 
 type Which = "join" | "submit" | null;
 
-export default function VibeToTheMoon() {
+export default function CampaignPage({ campaign: c }: { campaign: Campaign }) {
+  const isOpen = c.status === "active";
+  const pay = `$${c.pay_per_10k.toLocaleString()}`;
+  const [t1, t2] = splitTitle(c.name);
+  const sd = mediaUrl(c.hero_video_url);
+  const hd = mediaUrl(c.hero_video_hd_url);
+  const poster = mediaUrl(c.hero_poster_url) ?? mediaUrl(c.cover_url);
+  const soundLine = c.sound ? `${c.artist} · ${c.sound}` : c.artist;
   const canvas = useRef<HTMLCanvasElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   useAnkara(canvas);
@@ -219,10 +227,12 @@ export default function VibeToTheMoon() {
     const v = video.current;
     if (!v) return;
     const big = window.innerWidth * (window.devicePixelRatio || 1) > 1400;
-    v.src = `/campaigns/${SLUG}/hero-${big ? "1080" : "720"}.mp4`;
+    const src = big && hd ? hd : sd;
+    if (!src) return;
+    v.src = src;
     v.muted = true;
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) v.play().catch(() => {});
-  }, []);
+  }, [sd, hd]);
 
   // lock page scroll and close on Escape while a dialog is open
   const lastFocus = useRef<HTMLElement | null>(null);
@@ -274,7 +284,7 @@ export default function VibeToTheMoon() {
     if (!agreed) return fail("Tick the box to confirm you’ve read the rules.");
     setJErr(""); setJBusy(true);
     try {
-      const r = await post<{ email: string; tiktok_handle: string }>("join", {
+      const r = await post<{ email: string; tiktok_handle: string }>(c.slug, "join", {
         tiktok_handle: h,
         instagram_handle: cleanHandle(jIg) || null,
         youtube_handle: cleanHandle(jYt) || null,
@@ -307,7 +317,7 @@ export default function VibeToTheMoon() {
     if (urls.some((l) => !TIKTOK_RE.test(l))) return fail("One of those isn’t a TikTok link. In the TikTok app tap Share, then Copy link.");
     setSErr(""); setSBusy(true);
     try {
-      const r = await post<{ added: number; already_submitted: number }>("videos", { tiktok_handle: h, email: em, urls });
+      const r = await post<{ added: number; already_submitted: number }>(c.slug, "videos", { tiktok_handle: h, email: em, urls });
       if (r.added === 0) setSubDone(r.already_submitted > 1 ? "Those videos were already submitted." : "That video was already submitted.");
       else setSubDone(r.added > 1 ? `${r.added} videos submitted.` : "Video submitted.");
     } catch (err) {
@@ -329,38 +339,51 @@ export default function VibeToTheMoon() {
         <header className="nav"><div className="wrap wide">
           <div className="bar">
             <a className="logo" href="#top" aria-label="Icreateflow"><span className="tile"><Mark /></span><b>Icreateflow</b></a>
-            <span className="camp">Vibe to the Moon · Lancastarmoon</span>
+            <span className="camp">{c.name} · {c.artist}</span>
             <span className="sp" />
-            <button type="button" className="btn btn-ghost" onClick={() => show("submit")}>Submit video</button>
-            <button type="button" className="btn btn-ink" onClick={() => show("join")}>Join campaign</button>
+            {isOpen && <>
+              <button type="button" className="btn btn-ghost" onClick={() => show("submit")}>Submit video</button>
+              <button type="button" className="btn btn-ink" onClick={() => show("join")}>Join campaign</button>
+            </>}
           </div>
         </div></header>
 
         <main id="top">
           <section className="hero"><div className="wrap wide"><div className="screen">
             <div className="vid">
-              {/* "No Sleep" official visualizer, 0:17–0:42. 720p for phones, 1080p for big screens. */}
-              <video ref={video} autoPlay muted loop playsInline preload="auto" poster={`/campaigns/${SLUG}/hero-poster.jpg`} aria-label="Lancastar Moon, No Sleep visualizer" />
+              {/* the campaign's hero video (an HD copy for big screens when there is one), or its cover as a still */}
+              {sd
+                ? <video ref={video} autoPlay muted loop playsInline preload="auto" poster={poster} aria-label={`${soundLine} video`} />
+                // eslint-disable-next-line @next/next/no-img-element
+                : poster && <img className="still" src={poster} alt="" />}
               <div className="shade" />
               <div className="curve" aria-hidden="true" />
-              <div className="ctl">
+              {sd && <div className="ctl">
                 <button type="button" onClick={toggleSound} aria-label={sound ? "Turn sound off" : "Turn sound on"}><Sound on={sound} /></button>
-              </div>
+              </div>}
               <div className="ovl">
                 <div className="top">
-                  <span className="chip"><em>ACTIVE</em><span className="chip-t">Creator campaign · TikTok</span></span>
+                  <span className={`chip ${c.status}`}><em>{STATUS_LABEL[c.status]}</em><span className="chip-t">Creator campaign · TikTok</span></span>
                 </div>
                 <div className="mid">
-                  <span className="artist">Lancastarmoon</span>
-                  <h1>Vibe to the<br />Moon</h1>
-                  <p className="desc">Showcasing the energy that comes from listening to the voice of Lancastarmoon.</p>
+                  <span className="artist">{c.artist}</span>
+                  <h1>{t1}{t2 && <><br />{t2}</>}</h1>
+                  {c.description && <p className="desc">{c.description}</p>}
                 </div>
                 <div className="bottom">
-                  <div className="acts">
-                    <button type="button" className="btn btn-lime" onClick={() => show("join")}>Join campaign <Arr /></button>
-                    <button type="button" className="btn btn-white" onClick={() => show("submit")}><Up />Submit your video</button>
-                  </div>
-                  <p className="pay"><b>$100 per 10K views</b>For small and mid-size TikTok creators.</p>
+                  {isOpen ? (
+                    <div className="acts">
+                      <button type="button" className="btn btn-lime" onClick={() => show("join")}>Join campaign <Arr /></button>
+                      <button type="button" className="btn btn-white" onClick={() => show("submit")}><Up />Submit your video</button>
+                    </div>
+                  ) : (
+                    <p className="closed">
+                      {c.status === "paused"
+                        ? "This campaign is paused. It isn't taking new creators or videos right now — check back soon."
+                        : "This campaign has ended. Thank you to every creator who took part."}
+                    </p>
+                  )}
+                  <p className="pay"><b>{pay} per 10K views</b>For small and mid-size TikTok creators.</p>
                 </div>
               </div>
             </div>
@@ -371,16 +394,16 @@ export default function VibeToTheMoon() {
             <h2 className="h2">Four steps to getting paid.</h2>
             <ol className="steps">
               <li><span className="n">1</span><b>Join the campaign</b><p>Tap Join and add your TikTok handle and email.</p></li>
-              <li><span className="n">2</span><b>Make your video</b><p>Use the official Lancastarmoon sound. The examples below show what works.</p></li>
+              <li><span className="n">2</span><b>Make your video</b><p>Use the official {c.sound ? `“${c.sound}” ` : ""}sound by {c.artist}. The examples below show what works.</p></li>
               <li><span className="n">3</span><b>Submit the link</b><p>Tap Submit your video and paste the TikTok link.</p></li>
-              <li><span className="n">4</span><b>Get paid</b><p>$100 for every 10,000 views, counted 14 days after you post.</p></li>
+              <li><span className="n">4</span><b>Get paid</b><p>{pay} for every 10,000 views, counted 14 days after you post.</p></li>
             </ol>
             <details className="rules">
               <summary>Campaign rules<span>+</span></summary>
               <ul className="rl">
                 <li><span><b>Use the official sound</b> from TikTok&apos;s sound page.</span></li>
                 <li className="no"><span><b>No bought or bot views.</b> The account is removed.</span></li>
-                <li><span><b>Tag @lancastarmoon</b> and add #ad, or switch on the paid-partnership label.</span></li>
+                <li><span><b>Tag {c.artist_handle ? `@${c.artist_handle}` : c.artist}</b> and add #ad, or switch on the paid-partnership label.</span></li>
                 <li className="no"><span><b>No reposts</b> of anyone else&apos;s video.</span></li>
                 <li><span><b>Public account</b>, and keep the video up for 30 days.</span></li>
                 <li className="no"><span><b>Nothing hateful, sexual or misleading</b>, and nothing that mocks the artist.</span></li>
@@ -401,7 +424,7 @@ export default function VibeToTheMoon() {
                     <span className="lbl"><span className="ph">Example</span></span>
                     <div className="ov"><span>{e.ov}</span></div>
                     <div className="side"><i /><i /><i /></div>
-                    <div className="snd"><span className="eq"><i /><i /><i /><i /><i /></span>Lancastar Moon · No Sleep</div>
+                    <div className="snd"><span className="eq"><i /><i /><i /><i /><i /></span>{soundLine}</div>
                   </div>
                   <div><h3>{e.n}</h3><p>{e.d}</p></div>
                 </article>
@@ -423,7 +446,7 @@ export default function VibeToTheMoon() {
             {!joinedAs ? (
               <>
                 <div className="hd">
-                  <div><h2 id="vtmJT">Join Vibe to the Moon</h2><p>$100 for every 10,000 views on your videos.</p></div>
+                  <div><h2 id="vtmJT">Join {c.name}</h2><p>{pay} for every 10,000 views on your videos.</p></div>
                   <button type="button" className="x" onClick={hide} aria-label="Close"><Close /></button>
                 </div>
                 <form onSubmit={onJoin} noValidate>

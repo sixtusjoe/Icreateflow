@@ -39,10 +39,11 @@ async def client(schema):
 
     conn = await db.get_db()
     await conn.session.execute(
-        text("TRUNCATE creator_campaign_videos, creator_campaign_members RESTART IDENTITY CASCADE")
+        text("TRUNCATE creator_campaign_videos, creator_campaign_members, creator_campaigns RESTART IDENTITY CASCADE")
     )
     await conn.session.commit()
     await conn.close()
+    await cc.ensure_seed()
     cc._hits.clear()
 
     app = FastAPI()
@@ -153,7 +154,7 @@ async def test_admin_updates_and_deletes(client):
     assert (await client.patch(f"/api/admin/creator-campaigns/videos/{vid}", headers=ADMIN,
                                json={"status": "bogus"})).status_code == 422
     summary = (await client.get("/api/admin/creator-campaigns", headers=ADMIN)).json()
-    assert summary == [{"slug": "lancastarmoon", "name": "Vibe to the Moon", "members": 1, "videos": 1}]
+    assert [(c["slug"], c["name"], c["members"], c["videos"]) for c in summary] == [("lancastarmoon", "Vibe to the Moon", 1, 1)]
     mid = data["members"][0]["id"]
     assert (await client.delete(f"/api/admin/creator-campaigns/members/{mid}", headers=ADMIN)).status_code == 200
     data = (await client.get("/api/admin/creator-campaigns/lancastarmoon", headers=ADMIN)).json()
@@ -166,3 +167,94 @@ async def test_join_is_throttled_per_address(client):
                           json={**JOIN, "email": f"c{i}@example.com"})
     r = await client.post("/api/public/campaigns/lancastarmoon/join", json={**JOIN, "email": "late@example.com"})
     assert r.status_code == 429
+
+
+# ---------------------------------------------------------------- campaigns
+
+def _png() -> bytes:
+    from io import BytesIO
+    from PIL import Image
+    b = BytesIO()
+    Image.new("RGB", (40, 60), (200, 180, 20)).save(b, "PNG")
+    return b.getvalue()
+
+
+NEW = {"slug": "test-artist", "name": "Test Drop", "artist": "Test Artist", "description": "A test.",
+       "artist_handle": "@testartist", "sound": "Track One", "pay_per_10k": "150"}
+
+
+async def _create(client, **over):
+    return await client.post("/api/admin/creator-campaigns", headers=ADMIN,
+                             data={**NEW, **over}, files={"cover": ("c.png", _png(), "image/png")})
+
+
+async def test_the_seed_campaign_is_listed_publicly(client):
+    r = await client.get("/api/public/campaigns")
+    assert [c["slug"] for c in r.json()] == ["lancastarmoon"]
+    c = (await client.get("/api/public/campaigns/lancastarmoon")).json()
+    assert c["status"] == "active" and c["cover_url"].endswith("cover.jpg") and "members" not in c
+
+
+async def test_admin_creates_a_campaign_with_a_cover(client):
+    import shutil
+    try:
+        r = await _create(client)
+        assert r.status_code == 200, r.text
+        c = r.json()
+        assert c["artist_handle"] == "testartist" and c["pay_per_10k"] == 150 and c["status"] == "active"
+        assert c["cover_url"].startswith("/api/files/uploads/creator-campaigns/test-artist/cover-")
+        assert (cc.MEDIA_DIR / "test-artist").is_dir()
+        listed = [x["slug"] for x in (await client.get("/api/public/campaigns")).json()]
+        assert set(listed) == {"lancastarmoon", "test-artist"}
+        # the same address twice is refused
+        assert (await _create(client)).status_code == 409
+    finally:
+        shutil.rmtree(cc.MEDIA_DIR / "test-artist", ignore_errors=True)
+
+
+@pytest.mark.parametrize("over, code", [
+    ({"slug": "Bad Slug"}, 422), ({"slug": "videos"}, 422), ({"name": ""}, 422), ({"pay_per_10k": "0"}, 422),
+])
+async def test_create_rejects_bad_fields(client, over, code):
+    assert (await _create(client, **over)).status_code == code
+
+
+async def test_create_needs_a_cover_and_an_admin(client):
+    r = await client.post("/api/admin/creator-campaigns", headers=ADMIN, data=NEW)
+    assert r.status_code == 422
+    r = await client.post("/api/admin/creator-campaigns", data=NEW, files={"cover": ("c.png", _png(), "image/png")})
+    assert r.status_code == 403
+    r = await client.post("/api/admin/creator-campaigns", headers=ADMIN, data=NEW,
+                          files={"cover": ("c.png", b"not an image", "image/png")})
+    assert r.status_code == 422
+
+
+async def test_paused_and_ended_campaigns_take_nothing(client):
+    await client.post("/api/public/campaigns/lancastarmoon/join", json=JOIN)
+    sub = {"tiktok_handle": "moonlit.edits", "email": "creator@example.com", "urls": [VIDEO]}
+
+    r = await client.post("/api/admin/creator-campaigns/lancastarmoon/status", headers=ADMIN, json={"status": "paused"})
+    assert r.json()["status"] == "paused"
+    assert (await client.post("/api/public/campaigns/lancastarmoon/join", json={**JOIN, "email": "b@example.com"})).status_code == 423
+    assert (await client.post("/api/public/campaigns/lancastarmoon/videos", json=sub)).status_code == 423
+
+    r = await client.post("/api/admin/creator-campaigns/lancastarmoon/status", headers=ADMIN, json={"status": "ended"})
+    assert r.json()["status"] == "ended" and r.json()["ended_at"]
+    assert (await client.post("/api/public/campaigns/lancastarmoon/videos", json=sub)).status_code == 410
+
+    r = await client.post("/api/admin/creator-campaigns/lancastarmoon/status", headers=ADMIN, json={"status": "active"})
+    assert r.json()["ended_at"] is None
+    assert (await client.post("/api/public/campaigns/lancastarmoon/videos", json=sub)).json()["added"] == 1
+    assert (await client.post("/api/admin/creator-campaigns/lancastarmoon/status", headers=ADMIN,
+                              json={"status": "gone"})).status_code == 422
+
+
+async def test_admin_edits_a_campaign(client):
+    r = await client.put("/api/admin/creator-campaigns/lancastarmoon", headers=ADMIN,
+                         data={"name": "Vibe to the Moon II", "artist": "Lancastarmoon", "pay_per_10k": "120"})
+    assert r.status_code == 200, r.text
+    c = r.json()
+    assert c["name"] == "Vibe to the Moon II" and c["pay_per_10k"] == 120
+    # the shipped media is untouched when no new file is sent
+    assert c["cover_url"] == "/campaigns/lancastarmoon/cover.jpg"
+    assert c["hero_video_url"] == "/campaigns/lancastarmoon/hero-720.mp4"

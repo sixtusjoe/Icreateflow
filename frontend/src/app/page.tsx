@@ -14,7 +14,7 @@
  * pricing toggle and the page-wide motion in MarketingShell.
  */
 import Link from "next/link";
-import Image from "next/image";
+import { fetchCampaigns, mediaUrl, STATUS_LABEL } from "@/lib/campaigns";
 import MarketingShell from "@/components/marketing/MarketingShell";
 import HeroStack from "@/components/marketing/HeroStack";
 import Pricing from "@/components/marketing/Pricing";
@@ -51,26 +51,14 @@ const VERTICALS: { title: string; desc: string; icon: React.ReactNode }[] = [
     icon: <path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z" /> },
 ];
 
-/** Live creator campaigns. Each has its own page where creators join and
- *  submit videos; admins review them under Admin > Creator campaigns. */
-const CAMPAIGNS = [
-  {
-    href: "/campaigns/lancastarmoon",
-    cover: "/campaigns/lancastarmoon/cover.jpg",
-    artist: "Lancastarmoon",
-    name: "Vibe to the Moon",
-    desc: "Showcasing the energy that comes from listening to the voice of Lancastarmoon.",
-    pay: "$100",
-    per: "per 10K views",
-    facts: ["TikTok", "Small & mid-size creators", "Official sound: No Sleep"],
-  },
-];
-
 function Ico({ children, size = 19 }: { children: React.ReactNode; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">{children}</svg>;
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  // Every campaign the admin has made: active first, then paused, then ended
+  // (greyed out). Read on every request, so a change in the admin shows at once.
+  const campaigns = await fetchCampaigns();
   return (
     <MarketingShell>
       <main>
@@ -112,38 +100,50 @@ export default function HomePage() {
         </div>
 
         {/* ---------------------------------------------------- campaigns */}
-        <section className="s camps" id="campaigns">
-          <div className="wrap">
-            <div className="camps-hd">
-              <div>
-                <span className="mono eyebrow rv">Creator campaigns</span>
-                <h2 className="h2 rv">Get paid to post with the artists we promote.</h2>
+        {campaigns.length > 0 && (
+          <section className="s camps" id="campaigns">
+            <div className="wrap">
+              <div className="camps-hd">
+                <div>
+                  <span className="mono eyebrow rv">Creator campaigns</span>
+                  <h2 className="h2 rv">Get paid to post with the artists we promote.</h2>
+                </div>
+                <p className="lede rv">Make a TikTok with the artist&apos;s sound, submit the link and earn for every view. Open to small and mid-size creators.</p>
               </div>
-              <p className="lede rv">Make a TikTok with the artist&apos;s sound, submit the link and earn for every view. Open to small and mid-size creators.</p>
+              <div className="camp-list">
+                {campaigns.map((c) => (
+                  <Link key={c.slug} href={`/campaigns/${c.slug}`} className={`camp-card rv ${c.status}`}>
+                    <div className="cover">
+                      {c.cover_url && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={mediaUrl(c.cover_url)} alt={`${c.artist}, cover for ${c.name}`} loading="lazy" />
+                      )}
+                      <span className="state">{STATUS_LABEL[c.status]}</span>
+                    </div>
+                    <div className="body">
+                      <span className="mono who">{c.artist}</span>
+                      <h3>{c.name}</h3>
+                      {c.description && <p>{c.description}</p>}
+                      <div className="pay"><b>${c.pay_per_10k.toLocaleString()}</b><span>per 10K views</span></div>
+                      <ul className="facts">
+                        <li>TikTok</li>
+                        <li>Small &amp; mid-size creators</li>
+                        {c.sound && <li>Official sound: {c.sound}</li>}
+                      </ul>
+                      <span className="go">
+                        {c.status === "active" ? (
+                          <><span className="btn btn-lime">Join campaign <Icon id="arr" /></span><span className="more">See the brief</span></>
+                        ) : (
+                          <span className="note">{c.status === "paused" ? "Paused — back soon" : "This campaign has ended"}</span>
+                        )}
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
             </div>
-            <div className="camp-list">
-              {CAMPAIGNS.map((c) => (
-                <Link key={c.href} href={c.href} className="camp-card rv">
-                  <div className="cover">
-                    <Image src={c.cover} alt={`${c.artist}, cover for ${c.name}`} fill sizes="(max-width: 860px) 100vw, 420px" />
-                    <span className="state">ACTIVE</span>
-                  </div>
-                  <div className="body">
-                    <span className="mono who">{c.artist}</span>
-                    <h3>{c.name}</h3>
-                    <p>{c.desc}</p>
-                    <div className="pay"><b>{c.pay}</b><span>{c.per}</span></div>
-                    <ul className="facts">{c.facts.map((f) => <li key={f}>{f}</li>)}</ul>
-                    <span className="go">
-                      <span className="btn btn-lime">Join campaign <Icon id="arr" /></span>
-                      <span className="more">See the brief</span>
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
+          </section>
+        )}
 
         {/* --------------------------------------------------------- stats */}
         <section className="s" style={{ paddingTop: 90, paddingBottom: 90 }}>

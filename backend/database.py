@@ -1025,14 +1025,45 @@ class OutreachAuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.current_timestamp())
 
 
+class CreatorCampaign(Base):
+    """An artist campaign with its own public page at /campaigns/{slug}.
+
+    `status` is what the admin sets: "active" takes joins and video links,
+    "paused" shows the page but takes neither, "ended" closes it for good
+    and greys it out on the home page. The slug is the page address and
+    never changes once created, because members and videos refer to it.
+
+    Media URLs are either the frontend's own /campaigns/... files (the first
+    campaign shipped that way) or /api/files/uploads/creator-campaigns/...
+    for anything uploaded from the admin page.
+    """
+
+    __tablename__ = "creator_campaigns"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    slug: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    artist: Mapped[str] = mapped_column(Text, nullable=False)
+    artist_handle: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    description: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    sound: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    pay_per_10k: Mapped[int] = mapped_column(Integer, nullable=False, server_default="100")
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="active")
+    cover_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    hero_video_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    hero_video_hd_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    hero_poster_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.current_timestamp())
+    updated_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+    ended_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+
+
 class CreatorCampaignMember(Base):
     """A creator who joined an artist's public campaign page.
 
     Not a user account: creators never sign in. They are identified by the
     email they joined with, once per campaign — the unique constraint is
     what stops a second sign-up from quietly replacing someone's payout
-    details. `campaign_slug` names the campaign ("lancastarmoon"); there is
-    no campaigns table yet because there is one campaign.
+    details. `campaign_slug` is the CreatorCampaign's slug.
     """
 
     __tablename__ = "creator_campaign_members"

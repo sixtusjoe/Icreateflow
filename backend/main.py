@@ -38,6 +38,8 @@ from routers import creator_campaigns as creator_campaigns_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await db.init_db()
+    # The first creator campaign, into an empty table only — see SEED there.
+    await creator_campaigns_router.ensure_seed()
     Path("uploads").mkdir(exist_ok=True)
     Path("output").mkdir(exist_ok=True)
     Path("music").mkdir(exist_ok=True)

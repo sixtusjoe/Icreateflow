@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { Campaign, CampaignStatus } from "@/lib/campaigns";
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000",
@@ -1323,11 +1324,19 @@ export type CreatorVideo = {
   views: number | null; note: string | null;
   created_at: string | null; reviewed_at: string | null;
 };
-export type CreatorCampaignDetail = { slug: string; name: string; members: CreatorMember[]; videos: CreatorVideo[] };
-export const getCreatorCampaigns = (): Promise<{ slug: string; name: string; members: number; videos: number }[]> =>
+export type CreatorCampaignDetail = Campaign & { members: CreatorMember[]; videos: CreatorVideo[] };
+export type AdminCampaign = Campaign & { members: number; videos: number; in_review: number };
+export const getCreatorCampaigns = (): Promise<AdminCampaign[]> =>
   api.get("/api/admin/creator-campaigns").then((r) => r.data);
 export const getCreatorCampaign = (slug: string): Promise<CreatorCampaignDetail> =>
   api.get(`/api/admin/creator-campaigns/${slug}`).then((r) => r.data);
+/** `form` carries the text fields plus `cover` (and optionally `hero_video`) files. */
+export const createCreatorCampaign = (form: FormData): Promise<Campaign> =>
+  api.post("/api/admin/creator-campaigns", form).then((r) => r.data);
+export const editCreatorCampaign = (slug: string, form: FormData): Promise<Campaign> =>
+  api.put(`/api/admin/creator-campaigns/${slug}`, form).then((r) => r.data);
+export const setCreatorCampaignStatus = (slug: string, status: CampaignStatus): Promise<Campaign> =>
+  api.post(`/api/admin/creator-campaigns/${slug}/status`, { status }).then((r) => r.data);
 export const updateCreatorVideo = (
   id: number,
   data: { status?: CreatorVideo["status"]; views?: number; note?: string },

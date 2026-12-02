@@ -32,7 +32,8 @@ const AuthContext = createContext<AuthContextType | null>(null);
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 const TOKEN_KEY = "icreate_token";
 // Keep in step with AppShell's list: a path missing here bounces signed-out visitors to /login.
-const PUBLIC_PATHS = ["/", "/login", "/register", "/terms", "/privacy", "/campaigns/lancastarmoon"];
+const PUBLIC_PATHS = ["/", "/login", "/register", "/terms", "/privacy"];
+const isPublicPath = (p: string) => PUBLIC_PATHS.includes(p) || p.startsWith("/campaigns/");
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -51,7 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const token = localStorage.getItem(TOKEN_KEY);
     if (!token) {
       setIsLoading(false);
-      if (!PUBLIC_PATHS.includes(pathname)) {
+      if (!isPublicPath(pathname)) {
         router.push("/login");
       }
       return;
@@ -73,7 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {
         localStorage.removeItem(TOKEN_KEY);
-        if (!PUBLIC_PATHS.includes(pathname)) {
+        if (!isPublicPath(pathname)) {
           router.push("/login");
         }
       })
@@ -85,7 +86,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // home page's "Help & Support", say) never re-ran it, and the shell drew
   // nothing for them. Every route change is checked here instead.
   useEffect(() => {
-    if (!isLoading && !user && !PUBLIC_PATHS.includes(pathname)) {
+    if (!isLoading && !user && !isPublicPath(pathname)) {
       router.replace("/login");
     }
   }, [isLoading, user, pathname, router]);
