@@ -3,10 +3,10 @@
 /**
  * Vibe to the Moon — the public Lancastarmoon creator campaign page.
  *
- * Served at /campaigns/lancastarmoon and, through middleware, at the root of
- * lancastarmoon.icreateflow.com. It talks to the API by relative /api paths so
- * it works on either host without widening CORS; only on localhost does it
- * point at the separate dev API.
+ * Served at icreateflow.com/campaigns/lancastarmoon — campaigns live under
+ * the main site, never on their own subdomain. It talks to the API by
+ * relative /api paths (same origin); only on localhost does it point at the
+ * separate dev API.
  *
  * Joining stores the creator's handles, email and payout details; submitting
  * stores TikTok links against that membership. Admins see both on

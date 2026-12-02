@@ -19,7 +19,7 @@ import {
 /**
  * Admin — Creator campaigns.
  *
- * The public artist pages (lancastarmoon.icreateflow.com) collect two things:
+ * The public artist pages (icreateflow.com/campaigns/<artist>) collect two things:
  *
  *   POST /api/public/campaigns/{slug}/join     a creator's handles, email
  *                                              and how they want to be paid
