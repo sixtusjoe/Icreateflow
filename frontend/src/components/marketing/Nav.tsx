@@ -17,6 +17,7 @@ import ThemeSwitch from "./ThemeSwitch";
 
 const LINKS = [
   { href: "/#platform", label: "Platform" },
+  { href: "/#campaigns", label: "Campaigns" },
   { href: "/#who", label: "Who it's for" },
   { href: "/#how", label: "How it works" },
   { href: "/#pricing", label: "Pricing" },
